@@ -137,6 +137,7 @@ onUnmounted(()=>{
       </button>
     </div>
   </header>
+  <div v-if="!ui.panel && ui.jumpHint" class="hint glass">跳起来摘星星！</div>
   <div v-if="!ui.panel && !touch" class="tips glass">
     <span><kbd v-for="k in 'WASD'" :key="k">{{ k }}</kbd>移动</span>
     <span><kbd>Space</kbd>跳跃</span>
@@ -168,9 +169,9 @@ onUnmounted(()=>{
       </template>
       <template v-else-if="ui.panel==='won'">
         <svg class="prize"><use href="#star"/></svg>
-        <h2>{{ ui.level===2 ? '点亮了整片星空！' : '星星收集齐啦！' }}</h2>
-        <p>{{ ui.level===2?'三颗星球都留下了你的足迹。':'你点亮了'+worlds[ui.level].name+'！' }}</p>
-        <button class="primary" @click="restart((ui.level+1)%worlds.length)">{{ ui.level===2 ? '再玩一次' : '前往'+worlds[ui.level+1].name }}</button>
+        <h2>{{ ui.level===worlds.length-1 ? '点亮了整片星空！' : '星星收集齐啦！' }}</h2>
+        <p>{{ ui.level===worlds.length-1?'三颗星球都留下了你的足迹。':'你点亮了'+worlds[ui.level].name+'！' }}</p>
+        <button class="primary" @click="restart((ui.level+1)%worlds.length)">{{ ui.level===worlds.length-1 ? '再玩一次' : '前往'+worlds[ui.level+1].name }}</button>
       </template>
       <template v-else>
         <h2>休息一下吧</h2>

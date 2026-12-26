@@ -62,13 +62,19 @@ export function lock(parent, color, points, widths, depth = 1, axis = [0, 0, 1])
   return mesh(parent, geo, color)
 }
 
-export function starShape(radius, inset = .53) {
+function starShape(radius) {
   const shape = new T.Shape()
-  for (let i = 0; i < 10; i++) {
-    const r = i % 2 ? radius * inset : radius
-    const a = i * Math.PI / 5
-    shape[i ? 'lineTo' : 'moveTo'](r * Math.sin(a), r * Math.cos(a))
-  }
+  const corners = Array.from({length:10}, (_,i)=>{
+    const r = (i%2 ? .567 : 1) * radius
+    return new T.Vector2(Math.sin(i*Math.PI/5)*r,Math.cos(i*Math.PI/5)*r)
+  })
+  corners.forEach((p,i)=>{
+    const round = i%2 ? .12 : .244
+    const start = p.clone().lerp(corners[(i+9)%10],round)
+    const end = p.clone().lerp(corners[(i+1)%10],round)
+    shape[i ? 'lineTo' : 'moveTo'](start.x,start.y)
+    shape.quadraticCurveTo(p.x,p.y,end.x,end.y)
+  })
   shape.closePath()
   return shape
 }
@@ -76,7 +82,7 @@ export function starShape(radius, inset = .53) {
 export function star(parent, color, radius, x, y, z) {
   const bevel = radius * .13
   const geo = new T.ExtrudeGeometry(starShape(radius), {
-    depth: radius * .26, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 4,
+    curveSegments: 4, depth: radius * .26, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 4,
   })
   geo.translate(0, 0, -bevel)
   return mesh(parent, geo, color, x, y, z)
@@ -90,7 +96,7 @@ export function bake(parent) {
   const inverse = parent.matrixWorld.clone().invert()
   parent.traverse(object => {
     if (!object.isMesh || !object.material.isMeshLambertMaterial ||
-        object.material.map || object.material.vertexColors) return
+        object.material.map || object.material.emissiveIntensity !== 1 || object.material.vertexColors) return
     const source = object.geometry
     const part = new T.BufferGeometry()
     for (const name of ['position', 'normal']) part.setAttribute(name, source.attributes[name].clone())

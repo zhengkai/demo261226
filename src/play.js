@@ -3,7 +3,7 @@ import { vec, tau, up } from './shapes.js'
 import { radius, track, point } from './world.js'
 
 export function levelItems(level) {
-  const stars = [[-2.51,-.26,1.25], [2.48,1.14,1.32], [track(4.9,level),4.9,2.46]]
+  const stars = [[-2.08,.01,1.51], [2.07,.38,1.31], [track(5.52,level)-.44,5.52,2.46]]
   const thorns = []
   for (let i=0;i<7;i++) {
     const d = 11 + i*6.76
@@ -68,6 +68,7 @@ export class Round {
       const angle = step.length()*dt/(radius+this.height)
       this.rotation.premultiply(new Quaternion().setFromAxisAngle(axis,angle)).normalize()
     }
+    this.jumpHint = false
     let nearest = null, distance = Infinity
     for (const item of this.stars) {
       if (item.taken) continue
@@ -79,11 +80,12 @@ export class Round {
         effect('star',normal.multiplyScalar(radius+item.height))
         if (this.count===this.stars.length) this.status = 'won'
       } else if (d<distance) {
+        this.jumpHint = item.height>2.2 && d<1.08 && this.height===0
         distance = d
         nearest = normal
       }
     }
-    this.hint = nearest && distance > 3.5 ? Math.atan2(nearest.x,nearest.z) : null
+    this.hint = nearest && distance > 2.7 ? Math.atan2(nearest.x,nearest.z) : null
     if (this.height>.8 || this.immune || this.status!=='playing') return
     for (const item of this.thorns) {
       const normal = item.normal.clone().applyQuaternion(this.rotation)
@@ -91,7 +93,9 @@ export class Round {
       this.hearts--
       this.immune = 2.3
       this.vertical = 5.2
-      this.recoil.copy(normal).setY(0).normalize().multiplyScalar(-10)
+      this.recoil.copy(normal).setY(0)
+      if (this.recoil.lengthSq()<1e-8) this.recoil.set(0,0,-1)
+      this.recoil.normalize().multiplyScalar(-10)
       effect('hit')
       if (!this.hearts) this.status = 'lost'
       break

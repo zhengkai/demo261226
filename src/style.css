@@ -70,6 +70,7 @@ p{font-size:15px;color:#ddeafa;line-height:1.85;margin:10px auto 16px}
   section.glass{padding-block:21px}
 }
 @media(max-width:670px){
+  body{background-position:10% center}
   h1{top:68px;font-size:19px}
   .tips{scale:.7}
 }
@@ -86,3 +87,5 @@ p{font-size:15px;color:#ddeafa;line-height:1.85;margin:10px auto 16px}
   .jump{width:72px}
   h1{top:auto}
 }
+
+.hint{position:absolute;bottom:27%;left:50%;transform:translateX(-50%);font-size:16px;padding:9px 18px;white-space:nowrap;color:#fff8a8;pointer-events:none}

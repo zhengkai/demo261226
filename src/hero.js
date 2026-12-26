@@ -57,7 +57,8 @@ function makeHead(body, id, style) {
   const head = group(body, 0, 1.35, 0)
   const { hair, eyes } = style
   ball(head, hair, 0, .035, -.085, .606, .576, .55)
-  ball(head, skin, 0, -.04, .066, .518, .469, .48)
+  const faceSkin = new T.MeshLambertMaterial({ color:0xffdecc, emissive:0xffc8ae, emissiveIntensity:.32 })
+  ball(head, faceSkin, 0, -.04, .066, .518, .469, .48)
   const maps = [expression(eyes, false), expression(eyes, true)]
   const features = new T.MeshBasicMaterial({ map: maps[0], transparent: true, depthWrite: false })
   const face = mesh(head, new T.SphereGeometry(1, 48, 36, Math.PI / 2 - 1.25, 2.5,
@@ -68,8 +69,8 @@ function makeHead(body, id, style) {
     if (id === 0) {
       const ear = group(head, .365 * s, .395, 0)
       ear.rotation.z = -.55 * s
-      lock(ear, hair, [[0,-.14,0], [0,.04,0], [0,.43,0]], [.17,.235,.003], .6)
-      lock(ear, 0x249cdb, [[0,-.02,.098], [0,.07,.102], [0,.36,.03]], [.1,.163,0], .35)
+      lock(ear, hair, [[0,-.14,0], [0,.04,0], [0,.506,0]], [.17,.235,.003], .6)
+      lock(ear, 0x249cdb, [[0,-.02,.098], [0,.07,.102], [0,.42,.03]], [.1,.163,0], .35)
       lock(ear, 0xd2f7ff, [[0,-.04,.15], [-.07*s,.04,.16], [-.07*s,.17,.12]], [.04,.06,0], .35)
       bake(ear)
       ears.push(ear)
@@ -89,9 +90,9 @@ function makeHead(body, id, style) {
         [.118*s,-.49 + Math.cos(i*2)*.08,.38]], [.08,.145,.108,0], .85)
     }
   }
-  for (const [x, end, y] of [[-.15,-.34,.085], [.12,.306,.09], [-.09,.12,.02], [-.04,-.09,-.086]]) {
-    lock(head, hair, [[x*.45,.538,.07], [x,.401,.342], [x*1.22,.22,.477],
-      [end,y,.56-end*end]], [.052,.153,.115,0], .8)
+  for (const [x, end, y] of [[-.22,-.378,.074], [.16,.338,.095], [.016,.114,.032], [-.108,-.046,-.054]]) {
+    lock(head, hair, [[x*.24,.58,.11], [x,.401,.342], [x*1.27,.22,.479-x*x*.31],
+      [end,y,.56-end*end]], [.052,.133,.113,0], .8)
   }
   lock(head, hair, [[-.08,.54,0], [.058,.684,-.015], [.265,.56,0]], [.03,.057,0])
   let pony
@@ -158,9 +159,9 @@ export function hero(parent, id) {
   star(body, gold, .105, 0,.706,-.227).rotation.y = Math.PI
   const extra = group(body, 0, id ? .857 : .46,-.185)
   if (!id) {
-    lock(extra, style.hair, [[0,0,0], [.32,-.14,-.243], [.61,.035,-.39],
-      [.75,.304,-.46], [.644,.442,-.475], [.58,.376,-.45]], [.05,.059,.069,.072,.06,0])
-    ball(extra, gold,.724,.215,-.445,.084)
+    lock(extra, style.hair, [[0,0,0], [.39,-.147,-.14], [.789,.028,-.188],
+      [.964,.261,-.196], [.916,.412,-.195], [.801,.311,-.181]], [.05,.059,.069,.072,.06,0])
+    ball(extra, gold,.91,.154,-.197,.092)
   } else if (id === 1) {
     lock(extra, coat, [[0,0,0],[0,-.365,-.126],[0,-.66,-.245]], [.197,.356,.435],.135)
   }
@@ -180,7 +181,7 @@ export function hero(parent, id) {
     extra.rotation.x = (id ? .35 : .02) + run*.45 + .1*breath
     arms.forEach((arm,i) => {
       const s = i ? 1 : -1
-      arm.rotation.z = s * (.26 + .06*breath + jump*1.22 + run*.12)
+      arm.rotation.z = s * (.38 + .06*breath + jump*1.22 + run*.12)
       arm.rotation.x = -s*stride*1.04 - jump*.38
       legs[i].rotation.x = s * stride * .91 + jump * (s*.78+.16)
     })

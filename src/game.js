@@ -8,18 +8,28 @@ function collectible(planet, item) {
   const base = place(planet,item.normal)
   shadow(base,1.02,.36)
   const jewel = group(base,0,item.height,0)
-  star(jewel,new T.MeshPhongMaterial({color:0xffa200,emissive:0xff6500,emissiveIntensity:.5,shininess:19}),.394,0,0,0)
-  star(jewel,new T.MeshBasicMaterial({color:0xffed49}),.331,0,0,.045)
+  star(jewel,new T.MeshLambertMaterial({color:0xfc9114,emissive:0x8f4000}),.402,0,0,0)
+  const front = star(jewel,new T.MeshBasicMaterial({vertexColors:true}),.351,0,0,.052)
+  const positions = front.geometry.attributes.position
+  const colors = []
+  for (let i=0; i<positions.count; i++) {
+    const f = T.MathUtils.clamp(positions.getY(i)*1.8+.5,0,1)
+    colors.push(...new T.Color(0xffb60a).lerp(new T.Color(0xfffb65),f).toArray())
+  }
+  front.geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  const shine = new T.MeshBasicMaterial({color:0xffffeb})
+  ball(jewel,shine,-.062,.168,.153,.027,.073,.012,true).rotation.z = -.52
+  ball(jewel,shine,-.12,.088,.15,.022,.02,.012,true)
   const glow = texture(128,128,ctx=>{
     const gradient=ctx.createRadialGradient(64,64,0,64,64,64)
     gradient.addColorStop(0,'#fffac1ff')
-    gradient.addColorStop(.45,'#ffcf38aa')
+    gradient.addColorStop(.45,'#ffcf3873')
     gradient.addColorStop(1,'#ffcf3800')
     ctx.fillStyle=gradient
     ctx.fillRect(0,0,128,128)
   })
   const halo = attach(jewel,new T.Sprite(new T.SpriteMaterial({map:glow,transparent:true,depthWrite:false,blending:T.AdditiveBlending})))
-  halo.scale.setScalar(1.84)
+  halo.scale.setScalar(1.64)
   const sparkles = []
   for(let i=0;i<5;i++) {
     const angle = tau*i/5+.36
@@ -31,12 +41,14 @@ function collectible(planet, item) {
   }
   const inverse = new T.Quaternion()
   return (time, rotation, camera) => {
-    base.visible = !item.taken
-    if (item.taken) return
+    const p = item.normal.clone().applyQuaternion(rotation)
+    base.visible = !item.taken && p.y>.57
+    if (!base.visible) return
+    jewel.scale.setScalar(T.MathUtils.smoothstep(p.y,.57,.8))
     jewel.position.y = item.height+.089*Math.sin(time*2.75)
     inverse.multiplyQuaternions(rotation,base.quaternion).invert()
     jewel.quaternion.copy(inverse).multiply(camera.quaternion)
-    jewel.rotateY(Math.sin(time*2)*.54)
+    jewel.rotateY(Math.sin(time*2+item.height*6)*.46)
     jewel.rotateZ(Math.sin(time*1.54)*.145)
     sparkles.forEach((spark,i) => spark.scale.setScalar(.61+.51*Math.sin(time*4+i*2)))
   }
@@ -99,6 +111,7 @@ function makeParticles(scene) {
 function dispose(root) {
   root.traverse(obj=>{
     if (!obj.material) return
+    if (obj.isInstancedMesh) obj.dispose()
     obj.geometry.dispose()
     obj.material.map?.dispose()
     obj.material.dispose()
@@ -110,28 +123,33 @@ export function game(canvas, ui, controls, sound) {
   const renderer = new T.WebGLRenderer({ canvas, alpha:true, antialias:true })
   const camera = new T.PerspectiveCamera(40,1,.15,55)
   const scene = new T.Scene()
-  scene.add(new T.HemisphereLight(0xfff7ff,0xe4ccff,1.83))
-  const sun = attach(scene,new T.DirectionalLight(0xffedce,2.02),-7,radius+12,4)
+  scene.add(new T.HemisphereLight(0xfff7ff,0xffe1ff,2.26))
+  const sun = attach(scene,new T.DirectionalLight(0xfff0e4,1.67),-7,radius+12,4)
   sun.target.position.y = radius
   scene.add(sun.target)
-  const rim = attach(scene,new T.DirectionalLight(0xd8faff,1.46),5,radius+3,-6)
+  const rim = attach(scene,new T.DirectionalLight(0xd8faff,1.13),5,radius+3,-6)
   rim.target = sun.target
-  renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = T.PCFShadowMap
-  sun.castShadow = true
-  Object.assign(sun.shadow.camera,{left:-10,right:10,top:10,bottom:-10,near:.5,far:32})
-  sun.shadow.mapSize.set(1024,1024)
-  sun.shadow.normalBias = .026
-  sun.shadow.bias = -.00045
   const heroes = friends.map((_,i)=>hero(scene,i))
   const feet = group(scene,0,radius,0)
   const contact = shadow(feet,1.32,.68)
-  const marker = group(feet)
-  for (const s of [-1,1]) {
-    const chevron = ball(marker,new T.MeshBasicMaterial({color:0xfffaac}),s*.132,-.038,1.32,.193,.028,.068)
-    chevron.rotation.y = s*.55
+  const marker = group(scene)
+  const pointer = new T.Shape()
+  pointer.moveTo(0,-.148)
+  pointer.lineTo(.194,.12)
+  pointer.lineTo(0,.052)
+  pointer.lineTo(-.194,.12)
+  pointer.closePath()
+  const arrowShape = new T.ShapeGeometry(pointer)
+  for (const [color,size] of [[0x353074,1.34],[0xfff566,1]]) {
+    const arrow = mesh(marker,arrowShape,new T.MeshBasicMaterial({color,side:T.DoubleSide,depthTest:false,transparent:true}),0,-1.43,0)
+    arrow.scale.setScalar(size)
+    arrow.renderOrder = size===1 ? 4 : 3
   }
   const particles = makeParticles(scene)
+  const petals = new T.InstancedMesh(new T.SphereGeometry(1,6,4),new T.MeshBasicMaterial({color:0xffbbd7}),40)
+  petals.frustumCulled = false
+  scene.add(petals)
+  const petal = new T.Object3D()
   let round, planet, trees, animations, previous, frame, dirty=true
   let distance, index = ui.index
 
@@ -140,10 +158,6 @@ export function game(canvas, ui, controls, sound) {
     planet = group(scene)
     round = new Round(level)
     trees = garden(planet,level)
-    planet.children[0].receiveShadow = true
-    planet.traverse(obj=>{
-      if (obj.isMesh && obj.material.vertexColors && obj.geometry.index) obj.castShadow = true
-    })
     animations = [...round.stars.map(item=>collectible(planet,item)),...round.thorns.map(item=>thorn(planet,item))]
     Object.assign(ui,{ level, count:0, total:round.stars.length, hearts:3, panel:'' })
     dirty = true
@@ -154,7 +168,7 @@ export function game(canvas, ui, controls, sound) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.75,Math.sqrt(2900000/(w*h))))
     renderer.setSize(w,h,false)
     camera.aspect = w/h
-    distance = 10.95*Math.max(1,Math.min(1.54,(1.18/camera.aspect)**.48))
+    distance = 10.95*Math.max(1,Math.min(1.85,(1.18/camera.aspect)**.58))
     camera.updateProjectionMatrix()
     dirty = true
   }
@@ -188,7 +202,9 @@ export function game(canvas, ui, controls, sound) {
     for (const animate of animations) animate(time,rotation,camera)
     for (const tree of trees) {
       const p = tree.parent.position.clone().applyQuaternion(rotation)
-      tree.visible = p.y>-.3 && !(p.z>.4 && Math.abs(p.x)<2.07 && p.z<6.5)
+      tree.visible = p.y>1.22
+      const block = Math.max(Math.abs(p.x)/2.42,(1.9-p.z)/1.64)
+      tree.scale.setScalar(tree.userData.size*T.MathUtils.smoothstep(block,.22,1))
     }
     heroes.forEach(({pivot,pose}, i) => {
       pivot.visible = i===index
@@ -200,8 +216,25 @@ export function game(canvas, ui, controls, sound) {
       pose(time,dt,gait,airtime,landing)
     })
     marker.visible = round.hint != null
-    marker.rotation.y = round.hint ?? 0
+    marker.position.y = radius+1.05+height
+    marker.quaternion.copy(camera.quaternion)
+    marker.rotateZ(round.hint ?? 0)
+    marker.scale.setScalar(1+.037*Math.sin(5*time))
+    ui.jumpHint = round.jumpHint
     contact.material.opacity = .69-.185*height
+    petals.visible = ui.level===0
+    if (petals.visible) {
+      for(let i=0; i<petals.count;i++) {
+        const phase = i*27.4 + time
+        const x = (i*11.21 + time*.46)%20 - 10
+        petal.position.set(x+Math.sin(phase)*.35,radius+5-(i*7.8+time*.57)%9,-5+Math.sin(i*34)*6)
+        petal.rotation.set(phase*2,time*.56+i,phase)
+        petal.scale.set(.045,.086,.015)
+        petal.updateMatrix()
+        petals.setMatrixAt(i,petal.matrix)
+      }
+    }
+    petals.instanceMatrix.needsUpdate = true
     particles.animate(dt)
     renderer.render(scene,camera)
   }

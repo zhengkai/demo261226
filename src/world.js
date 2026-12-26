@@ -66,9 +66,9 @@ function groundMap(style, level, random) {
     for (let x=-70; x<w+70; x+=3) {
       dot(x,center(x),40+Math.sin(x*.083)*4+random()*5,style.path)
     }
-    for (let i=0; i<6000; i++) {
+    for (let i=0; i<3200; i++) {
       const x = random()*w
-      dot(x,center(x) + (random()-.5)*104, .7+random()**4*5, random() > .6 ? '#fff3bfa8' : '#dc8a3840')
+      dot(x,center(x) + (random()-.5)*104, .4+random()**5*3, random() > .55 ? '#fff3bf8a' : '#dc8a382d')
     }
   })
   map.anisotropy = 4
@@ -90,10 +90,30 @@ function terrain(parent, style, level, random) {
     indices[i+1] = first
   }
   geometry.computeVertexNormals()
-  mesh(parent, geometry, new T.MeshLambertMaterial({ map: groundMap(style,level,random) }))
+  const map = groundMap(style,level,random)
+  mesh(parent, geometry, new T.MeshLambertMaterial({map}))
+  const ctx = map.image.getContext('2d')
+  // Project soft contact shadows into the grass once, in the same coordinates as the path.
+  return function shade(x,d,size) {
+    const k = map.image.width/length
+    for (const offset of [-length,0,length]) {
+      ctx.save()
+      ctx.translate((d+offset)*k, map.image.height/2-x*k)
+      ctx.scale(size*k/Math.cos(x/radius),size*k)
+      const gradient = ctx.createRadialGradient(0,0,0,0,0,1)
+      gradient.addColorStop(0,'#171333aa')
+      gradient.addColorStop(.57,'#2f214047')
+      gradient.addColorStop(1,'#3a185000')
+      ctx.fillStyle = gradient
+      ctx.fillRect(-1,-1,2,2)
+      ctx.restore()
+    }
+  }
 }
 
-const shadeMap = texture(128,128,ctx => {
+let shadeMap
+function createShadow() {
+  return texture(128,128,ctx => {
   const gradient = ctx.createRadialGradient(64,64,0,64,64,64)
   gradient.addColorStop(0,'#ffffff')
   gradient.addColorStop(.55,'#ffffff94')
@@ -101,7 +121,9 @@ const shadeMap = texture(128,128,ctx => {
   ctx.fillStyle = gradient
   ctx.fillRect(0,0,128,128)
 })
+}
 export function shadow(parent, size, opacity = .46) {
+  shadeMap ??= createShadow()
   const plane = mesh(parent, new T.PlaneGeometry(size,size), new T.MeshBasicMaterial({
     color: 0x452858, map: shadeMap, transparent:true, opacity, depthWrite:false,
   }), 0,.016,0)
@@ -110,7 +132,8 @@ export function shadow(parent, size, opacity = .46) {
 }
 
 const blob = new T.IcosahedronGeometry(1,1)
-blob.computeVertexNormals()
+const unit = blob.attributes.position
+blob.setAttribute('normal',unit.clone())
 function clump(parent, color, x,y,z, w,h=w,d=w) {
   const bud = mesh(parent,blob,color,x,y,z)
   bud.scale.set(w,h,d)
@@ -195,8 +218,8 @@ function meadow(parent, style, level, random) {
       vertex(b,n,color,.91)
       vertex(c,n,color,1.27)
     }
-    if (random() > .188) continue
-    const size = .045+random()*.084
+    if (random() > .166) continue
+    const size = .064+random()*.091
     const color = flowers[Math.floor(random()*flowers.length)]
     const angle = random()*tau
     const v = north.clone().multiplyScalar(Math.cos(angle)).addScaledVector(east,Math.sin(angle))
@@ -228,21 +251,22 @@ function meadow(parent, style, level, random) {
 export function garden(parent, level) {
   const random = randomSequence(427 + level)
   const style = worlds[level]
-  terrain(parent, style, level, random)
+  const shade = terrain(parent, style, level, random)
   meadow(parent, style, level, random)
   const trees = []
   function plant(x,d,scale) {
     const base = place(parent,point(x,d))
-    shadow(base,3.5*scale)
+    shade(x,d,2.25*scale)
     const crown = group(base)
+    crown.userData.size = scale
     crown.scale.setScalar(scale)
     tree(crown,style,random)
     trees.push(crown)
   }
-  plant(-5.97,2.2,1.04)
-  plant(6.17,3.44,.99)
-  plant(-3.42,6.09,.745)
-  plant(4.52,7.43,.608)
+  plant(-5.95,1.17,1.073)
+  plant(6.26,1.99,1.09)
+  plant(-4.92,5.42,.79)
+  plant(5.26,5.33,.735)
   for (let d=11;d<length-6;d+=3.87) {
     plant(track(d,level) + (random()<.5 ? -1:1)*(3.7+random()*1.9), d, .7+random()*.428)
   }
@@ -250,20 +274,45 @@ export function garden(parent, level) {
   sign(board)
   shadow(board,1)
   const details = group(parent)
-  for (let i=0;i<160;i++) {
+  for (let i=0;i<103;i++) {
     const d = random()*length, x = (random()-.5)*24
-    if (Math.abs(x-track(d,level)) < 2.23 || Math.abs(x)<4 && (d<5 || d>length-4)) continue
+    if (Math.abs(x-track(d,level)) < 2.23 || Math.abs(x)<5.1 && (d<5 || d>length-4)) continue
     const base = place(details,point(x,d))
+    shade(x,d,i%4 ? .91 : .52)
     if (i%4 === 0) mushroom(base)
     else for(let j=0;j<5;j++) {
       const r = .111+random()*.286
       clump(base, i%3 ? (j%2 ? style.leaf : 0x98d938) : 0xa7adb2, random()-.5,.022,random()-.5,r,r*1.06,r)
     }
   }
-  for (const [x,d,s] of [[-3.75,1,1.14],[-3.3,1,.73],[4.58,-.46,1.24],[5.08,-.45,.78],[-4.861,-2.2,1.3]]) {
+  for (const [x,d,s] of [[-4.33,.73,1.23],[-3.87,.59,.836],[4.58,-.46,1.24],[5.08,-.45,.78],[-4.861,-2.2,1.3]]) {
     const base = place(details,point(x,d))
+    shade(x,d,s*.46)
     base.scale.setScalar(s)
     mushroom(base)
+  }
+  for (const [x,d] of [[1.74,-1.62], [3.58,-2.48], [-3.51,-1.28], [-2.31,2.34], [4.07,1.84], [.63,-3.52]]) {
+    const bush = place(details,point(x,d))
+    shade(x,d,.67)
+    for(let j=0;j<6;j++) {
+      const angle = j*2.39
+      const size = .56+random()*.66
+      const bloom = group(bush,Math.sin(angle)*j*.095,.216*size,Math.cos(angle)*j*.095)
+      bloom.scale.setScalar(size)
+      const color = [0xfffdf6,0xff698a,0xffe134,0xffffff,0xff8741,0xfff4f0][j]
+      clump(bloom,style.leaf,0,-.142,0,.031,.201,.034)
+      for(const k of [-1,1]) {
+        clump(bloom,style.leaf,.077*k,-.125,0,.109,.049,.057).rotation.z = .59*k
+      }
+      const face = group(bloom)
+      face.rotation.x = -.86+random()*.49
+      face.rotation.y = random()-.5
+      for(let i=0;i<5;i++) {
+        const a = i*tau/5
+        clump(face,color,Math.sin(a)*.092,Math.cos(a)*.092,0,.068,.094,.054).rotation.z = -a
+      }
+      clump(face,0xffaf04,0,0,.045,.064,.064,.05)
+    }
   }
   bake(details)
   return trees
