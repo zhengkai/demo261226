@@ -5,9 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/offline.js",
     "preview": "vite preview",
-    "test": "node --test"
+    "test": "node --test --test-isolation=none"
   },
   "dependencies": {
     "@fontsource/noto-sans-sc": "^6.0.0",

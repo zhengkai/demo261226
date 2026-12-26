@@ -49,7 +49,7 @@ function keydown(e) {
   if (e.code==='Space' || e.code.startsWith('Arrow')) e.preventDefault()
   if (e.repeat) return
   if (e.code==='Space') engine.jump()
-  if (e.code==='KeyQ') choose((ui.index+1)%friends.length)
+  if (e.code==='KeyQ') ui.index = (ui.index+1)%friends.length
   keys.add(e.code)
 }
 function keyup(e) {
@@ -81,11 +81,15 @@ function toggleSound() {
 }
 const events={ keydown, keyup, blur:pause, pointerdown:pointer }
 onMounted(()=>{
+  if (!canvas.value.getContext('webgl2',{ alpha:true, antialias:true })) {
+    ui.panel = 'unsupported'
+    return
+  }
   engine=game(canvas.value,ui,controls,sound)
   for (const [key,fn] of Object.entries(events)) window.addEventListener(key,fn,true)
 })
 onUnmounted(()=>{
-  engine.destroy()
+  engine?.destroy()
   sound.close()
   for (const [key,fn] of Object.entries(events)) window.removeEventListener(key,fn,true)
 })
@@ -151,7 +155,11 @@ onUnmounted(()=>{
   </div>
   <div v-if="ui.panel" class="overlay">
     <section class="glass" role="dialog" aria-modal="true">
-      <template v-if="ui.panel==='choose'">
+      <template v-if="ui.panel==='unsupported'">
+        <h2>需要 WebGL 2</h2>
+        <p>请开启浏览器的硬件加速并重新加载，或用支持 WebGL 2 的浏览器打开游戏。</p>
+      </template>
+      <template v-else-if="ui.panel==='choose'">
         <h2>选择小伙伴</h2>
         <div class="choices">
           <button v-for="(friend,i) in friends" :key="i" :class="{selected:i===ui.index}" @click="choose(i)">
