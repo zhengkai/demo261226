@@ -1,0 +1,53 @@
+name: Publish game to pages branch
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+      - name: Sync dist to the pages branch
+        shell: bash
+        run: |
+          test -s dist/index.html
+          site="$RUNNER_TEMP/pages"
+          remote=$(git ls-remote --heads origin refs/heads/pages)
+          if [[ -n "$remote" ]]; then
+            git fetch --depth=1 origin refs/heads/pages
+            git worktree add -b pages "$site" FETCH_HEAD
+          else
+            git worktree add --orphan -b pages "$site"
+          fi
+
+          rsync -a --delete --exclude=/.git dist/ "$site/"
+          touch "$site/.nojekyll"
+          git -C "$site" add --all
+          if git -C "$site" diff --cached --quiet; then
+            echo "The pages branch is already up to date."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$site" commit -m "Publish game from $GITHUB_SHA"
+          git push origin pages:pages
