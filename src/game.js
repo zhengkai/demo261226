@@ -159,7 +159,7 @@ export function game(canvas, ui, controls, sound) {
     round = new Round(level)
     trees = garden(planet,level)
     animations = [...round.stars.map(item=>collectible(planet,item)),...round.thorns.map(item=>thorn(planet,item))]
-    Object.assign(ui,{ level, count:0, total:round.stars.length, hearts:3, panel:'' })
+    Object.assign(ui,{ level, count:0, total:round.stars.length, hearts:3, panel:'', paused:false })
     dirty = true
   }
 
@@ -178,9 +178,10 @@ export function game(canvas, ui, controls, sound) {
   }
   function tick(now) {
     frame = requestAnimationFrame(tick)
-    const dt = Math.min(.08, (now - (previous ?? now))/1000)
-    previous = now
-    if (ui.panel && !dirty) return
+    const paused = ui.paused || ui.panel
+    const dt = paused ? 0 : Math.min(.08, (now - (previous ?? now))/1000)
+    previous = paused ? undefined : now
+    if (paused && !dirty) return
     dirty = false
     if (ui.index!==index) {
       index = ui.index
@@ -190,7 +191,7 @@ export function game(canvas, ui, controls, sound) {
     for (let left=dt;left>0;left-=1/120) round.advance(Math.min(1/120,left),x,z,effect)
     ui.count=round.count
     ui.hearts=round.hearts
-    if (round.status !== 'playing') {
+    if (round.status !== 'playing' && !ui.panel) {
       ui.panel = round.status
       if (ui.panel==='won' && !ui.mute) sound.play('won')
     }
@@ -241,9 +242,13 @@ export function game(canvas, ui, controls, sound) {
   resize()
   begin(0)
   window.addEventListener('resize',resize)
-  frame = requestAnimationFrame(tick)
   return {
     begin,
+    setHidden(hidden) {
+      if (frame !== undefined) cancelAnimationFrame(frame)
+      previous = undefined
+      frame = hidden ? undefined : requestAnimationFrame(tick)
+    },
     jump:()=>round.jump(),
     destroy() {
       cancelAnimationFrame(frame)

@@ -6,7 +6,7 @@ import { worlds } from './world.js'
 import { soundEffects } from './sound.js'
 
 const canvas = ref()
-const ui = reactive({ index:0, level:0, panel:'', count:0, total:10, hearts:3, mute:false })
+const ui = reactive({ index:0, level:0, panel:'', paused:false, count:0, total:10, hearts:3, mute:false })
 const sound = soundEffects()
 const keys = new Set()
 const stick = reactive({x:0,y:0,id:null})
@@ -34,18 +34,23 @@ function restart(level) {
   clearInput()
   engine.begin(level)
 }
-function pause() {
-  if (!ui.panel) panel('pause')
+function togglePause() {
+  clearInput()
+  ui.paused = !ui.paused
+}
+function syncVisibility() {
+  clearInput()
+  engine.setHidden(document.hidden)
 }
 function keydown(e) {
-  if (e.metaKey || e.ctrlKey || e.altKey) return
+  if (document.hidden || e.metaKey || e.ctrlKey || e.altKey) return
   if (!ui.mute) sound.unlock()
   if (e.code==='Escape' && !e.repeat) {
-    if (['pause','choose'].includes(ui.panel)) panel()
-    else pause()
+    if (ui.panel==='choose') panel()
+    else if (!ui.panel) togglePause()
     return
   }
-  if (ui.panel) return
+  if (ui.panel || ui.paused) return
   if (e.code==='Space' || e.code.startsWith('Arrow')) e.preventDefault()
   if (e.repeat) return
   if (e.code==='Space') engine.jump()
@@ -79,19 +84,22 @@ function toggleSound() {
     sound.play('change')
   }
 }
-const events={ keydown, keyup, blur:pause, pointerdown:pointer }
+const events={ keydown, keyup, blur:clearInput, pointerdown:pointer }
 onMounted(()=>{
   if (!canvas.value.getContext('webgl2',{ alpha:true, antialias:true })) {
     ui.panel = 'unsupported'
     return
   }
   engine=game(canvas.value,ui,controls,sound)
-  for (const [key,fn] of Object.entries(events)) window.addEventListener(key,fn,true)
+  for (const [key,fn] of Object.entries(events)) window.addEventListener(key,fn)
+  document.addEventListener('visibilitychange',syncVisibility)
+  syncVisibility()
 })
 onUnmounted(()=>{
   engine?.destroy()
   sound.close()
-  for (const [key,fn] of Object.entries(events)) window.removeEventListener(key,fn,true)
+  document.removeEventListener('visibilitychange',syncVisibility)
+  for (const [key,fn] of Object.entries(events)) window.removeEventListener(key,fn)
 })
 </script>
 
@@ -136,8 +144,9 @@ onUnmounted(()=>{
           <path :d="ui.mute?'M16 9l6 6m0-6-6 6':'M16 8q4 4 0 8m3-11q7 7 0 14'" stroke="white" stroke-width="2" stroke-linecap="round" fill="none"/>
         </svg>
       </button>
-      <button class="circle glass" aria-label="暂停游戏" @click="pause">
-        <svg viewBox="0 0 24 24" fill="white"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg>
+      <button class="circle glass" :aria-label="ui.paused?'继续游戏':'暂停游戏'" @click="togglePause">
+        <svg v-if="ui.paused" viewBox="0 0 24 24" fill="white"><path d="M6 3L21 12L6 21Z"/></svg>
+        <svg v-else viewBox="0 0 24 24" fill="white"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg>
       </button>
     </div>
   </header>
@@ -147,7 +156,7 @@ onUnmounted(()=>{
     <span><kbd>Space</kbd>跳跃</span>
     <span><kbd>Q</kbd>切换角色</span>
   </div>
-  <div v-if="!ui.panel && touch" class="mobile">
+  <div v-if="!ui.panel && !ui.paused && touch" class="mobile">
     <div class="stick glass" @pointerdown="grab" @pointermove="move" @lostpointercapture="clearInput">
       <div :style="{transform:'translate('+stick.x*64+'%,'+stick.y*64+'%)'}"></div>
     </div>
@@ -167,12 +176,6 @@ onUnmounted(()=>{
           </button>
         </div>
         <button class="primary" @click="panel()">返回游戏</button>
-      </template>
-      <template v-else-if="ui.panel==='pause'">
-        <h2>游戏暂停</h2>
-        <p>{{ worlds[ui.level].name }} · 已收集 {{ ui.count }} / {{ ui.total }} 颗星星</p>
-        <p>沿着花径寻找星星，跳过紫色刺球。<br>迷路时，跟着脚边的箭头走吧！</p>
-        <button class="primary" @click="panel()">继续游戏</button>
         <button class="secondary" @click="restart(ui.level)">重新开始本关</button>
       </template>
       <template v-else-if="ui.panel==='won'">
